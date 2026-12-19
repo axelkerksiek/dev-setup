@@ -1,0 +1,26 @@
+# Runs the README's line on a new GitHub Mac, twice, and checks the result. Started by hand only.
+# It can't cover what needs a person (GitHub, the SSH key, media-app) or Colima.
+name: Mac test
+on: workflow_dispatch
+permissions: {}
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      LC_ALL: en_US.UTF-8
+    steps:
+      - name: Set up
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/bootstrap.sh)"
+      - name: Set up again, which should change nothing
+        run: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/bootstrap.sh)"
+      - name: Everything is installed
+        run: |
+          eval "$(/opt/homebrew/bin/brew shellenv)"
+          brew bundle check --verbose --no-upgrade --file="$HOME/repos/dev-setup/Brewfile"
+          docker compose version
+      - name: A new terminal works
+        run: zsh -lic 'for tool in brew git gh jq mise node starship claude docker; do whence -p $tool || exit 1; done'
+      - name: mac-check runs
+        run: /bin/bash "$HOME/repos/dev-setup/bin/mac-check"
