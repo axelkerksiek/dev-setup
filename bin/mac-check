@@ -1,0 +1,44 @@
+#!/bin/bash
+# Reports what has drifted on the Mac: apps missing from the Brewfile, uncommitted settings,
+# projects with work that isn't on GitHub, disk encryption and the firewall. Changes nothing.
+
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=lib/ui.sh
+. "$HERE/lib/ui.sh"
+problems=0
+
+report() { line "  $YELLOW!$PLAIN $1"; problems=$((problems + 1)); }
+
+[ "$(uname -s)" = Darwin ] || stop "mac-check is for the Mac."
+banner "mac-check" "Looking for what has drifted"
+line
+
+brew bundle check --file="$HERE/Brewfile" >/dev/null 2>&1 ||
+  report "Something in the Brewfile is missing or outdated: mac-update"
+# Projects list what they alone need in their own Brewfile. Captured, so Homebrew never offers to
+# uninstall anything.
+brewfiles="$(cat "$HERE/Brewfile" "$HOME"/repos/*/Brewfile 2>/dev/null)"
+if ! extra="$(printf '%s\n' "$brewfiles" | brew bundle cleanup --file=- 2>/dev/null)" &&
+  [ -z "$extra" ]; then
+  report "Couldn't compare the Brewfiles with what's installed: one may have a mistake in it"
+fi
+extra="$(printf '%s\n' "$extra" | sed '/^Would .brew cleanup/,$d' | grep -v '^Run ')"
+[ -z "$extra" ] || report "Installed but not in any Brewfile:
+$extra"
+
+for git_dir in "$HOME"/repos/*/.git; do
+  [ -e "$git_dir" ] || continue
+  repo="${git_dir%/.git}"
+  name="$(basename "$repo")"
+  [ -z "$(git -C "$repo" status --porcelain)" ] || report "$name has uncommitted changes"
+  [ -z "$(git -C "$repo" log --branches --not --remotes --oneline)" ] || report "$name has commits that aren't on GitHub"
+  [ -z "$(git -C "$repo" stash list)" ] || report "$name has stashes, which exist only on this Mac"
+done
+
+fdesetup status | grep 'FileVault is On' >/dev/null || report "FileVault is off: System Settings › Privacy & Security"
+/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate | grep -i 'enabled' >/dev/null ||
+  report "The firewall is off: System Settings › Network › Firewall"
+
+[ "$problems" -gt 0 ] || ok "Everything is in order"
+line

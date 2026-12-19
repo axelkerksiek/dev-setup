@@ -1,0 +1,9 @@
+# Shared git settings. Name, email and signing key live in ~/.gitconfig.local, never here.
+[include]
+	path = ~/.gitconfig.local
+[gpg]
+	format = ssh
+[commit]
+	gpgsign = true
+[push]
+	autoSetupRemote = true

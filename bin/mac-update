@@ -1,0 +1,31 @@
+#!/bin/bash
+# Updates the Mac's apps and tools, Oh My Zsh and Claude's plugins.
+
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=lib/ui.sh
+. "$HERE/lib/ui.sh"
+
+[ "$(uname -s)" = Darwin ] || stop "mac-update is for the Mac."
+
+banner "mac-update" "Updating this Mac"
+line
+run "Homebrew" brew update
+attempt "Apps and tools in the Brewfile" brew bundle --no-upgrade --file="$HERE/Brewfile" ||
+  todo "Some apps didn't install: brew bundle --file=$HERE/Brewfile"
+# In the open: some apps ask for the computer password, which the spinner would hide.
+line
+brew upgrade || todo "Some apps didn't update: brew upgrade"
+line
+for repo in "$HOME/.oh-my-zsh" "$HOME"/.oh-my-zsh/custom/plugins/zsh-*; do
+  if [ -d "$repo/.git" ]; then run "$(basename "$repo")" git -C "$repo" pull --ff-only; fi
+done
+run "Claude plugin lists" claude plugin marketplace update
+for plugin in $(jq -r '.enabledPlugins | to_entries[] | select(.value) | .key' "$HOME/.claude/settings.json"); do
+  attempt "$plugin" claude plugin update "$plugin" || todo "Update the Claude plugin $plugin"
+done
+left_for_you
+line
+line "  ${GREEN}◆$PLAIN ${BOLD}Updated$PLAIN  $DIM$(duration "$SECONDS")$PLAIN"
+line "    Restart Claude to use its new plugins."
+line

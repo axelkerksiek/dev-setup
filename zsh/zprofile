@@ -1,0 +1,8 @@
+# Login shells: Homebrew on the PATH, and the SSH key in the agent.
+
+[[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
+
+# Signing commits needs the key in the agent, which a restart empties.
+[[ $OSTYPE == darwin* ]] && ssh-add --apple-load-keychain -q 2>/dev/null
+
+true

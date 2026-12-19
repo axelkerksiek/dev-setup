@@ -1,0 +1,28 @@
+# Interactive shells. The same file runs on every computer: anything for one machine, and any
+# secret, goes in ~/.zshrc.local.
+
+# PATH, without duplicates
+typeset -U path
+path=(~/.local/bin $path)
+
+export EDITOR="code --wait"
+export VISUAL="$EDITOR"
+
+# Oh My Zsh: completion, history and key bindings. No theme, since Starship draws the prompt.
+# zsh-syntax-highlighting must stay last.
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME=""
+plugins=(zsh-autosuggestions zsh-syntax-highlighting)
+source $ZSH/oh-my-zsh.sh
+SAVEHIST=$HISTSIZE
+
+# Ruby and Node versions
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
+
+(( $+commands[starship] )) && eval "$(starship init zsh)"
+
+alias reload="exec zsh"
+
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
+
+true
